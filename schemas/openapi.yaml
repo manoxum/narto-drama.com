@@ -1,0 +1,287 @@
+openapi: 3.1.0
+info:
+ title: Narto Studio API
+ version: 0.1.0
+ description: Same-origin local application. Resource keys accept typed SID or UUID; numeric DB IDs are never public.
+servers:
+ - url: /api
+paths:
+ /health:
+  get:
+   responses:
+    '200': {description: PostgreSQL connected}
+    '503': {description: Database unavailable}
+ /catalog:
+  get:
+   parameters:
+    - {in: query, name: q, schema: {type: string, maxLength: 200}}
+    - {in: query, name: tag, schema: {type: string, maxLength: 100}}
+    - {in: query, name: genre, style: form, explode: true, schema: {type: array, maxItems: 20, items: {type: string, minLength: 1, maxLength: 100}}, description: Repeated genres combine with OR. Fields combine with AND.}
+    - {in: query, name: audio, schema: {type: string, enum: ['', dubbed, subtitled, original, unknown]}}
+    - {in: query, name: year, schema: {type: integer, minimum: -1, maximum: 2100}, description: 1900-2100; -1 for unknown; omitted or 0 for any.}
+    - {in: query, name: status, schema: {type: string, enum: ['', completed, ongoing, unknown]}}
+    - {in: query, name: sort, schema: {type: string, enum: ['', relevance, recent, oldest, year, popular, views, longest, shortest, title, title_desc]}, description: Missing metrics last. recent/oldest refer to discovery; longest/shortest refer to episode count. Default is relevance with q, discovery recency otherwise.}
+    - {in: query, name: page, schema: {type: integer, minimum: 1}}
+    - {in: query, name: size, schema: {type: integer, maximum: 48, default: 24}}
+   responses:
+    '200':
+     description: Ranked catalog page. First-page user searches may discover missing source titles through a cached point lookup.
+     content:
+      application/json:
+       schema:
+        type: object
+        properties:
+         items: {type: array, items: {$ref: '#/components/schemas/Series'}}
+         total: {type: integer}
+         page: {type: integer}
+         page_size: {type: integer}
+         source_search: {type: string, enum: [local, cached, updated, partial, unavailable]}
+ /facets:
+  get:
+   responses:
+    '200':
+     description: Cached global options; no crawl. Metrics indicate whether any cached title has the corresponding source value.
+     content:
+      application/json:
+       schema:
+        type: object
+        required: [genres, years, views, popularity]
+        properties:
+         genres: {type: array, items: {type: string}}
+         years: {type: array, items: {type: integer}}
+         views: {type: boolean}
+         popularity: {type: boolean}
+ /tags:
+  get:
+   responses:
+    '200': {description: Array of distinct catalog tags}
+ /series/{key}:
+  parameters:
+   - {$ref: '#/components/parameters/Key'}
+  get:
+   description: Database detail. A series without episodes may receive a coalesced point refresh.
+   responses:
+    '200': {description: Series fields plus episodes array (SID, UID, number, title, source_url, playable). No media links in catalog responses.}
+    '404': {description: Series not found}
+ /episodes/{key}/stream:
+  parameters:
+   - {$ref: '#/components/parameters/Key'}
+  get:
+   parameters:
+    - {in: query, name: refresh, schema: {type: string, enum: ['1']}, description: Request renewal; cache still has a one-minute minimum age.}
+   responses:
+    '200':
+     description: Just-in-time approved stream from the source public episode renewal endpoint; PostgreSQL cache per episode, Cache-Control no-store
+     content:
+      application/json:
+       schema:
+        type: object
+        properties:
+         url: {type: string, format: uri}
+         subtitle: {type: string}
+         hls: {type: boolean}
+         expires_at: {type: string, format: date-time}
+    '404': {description: Episode not found}
+    '502': {description: Source unavailable or stream unsupported}
+ /sync/status:
+  get:
+   responses:
+    '200': {description: Latest batch state (waiting/running/success/partial), titles processed, message, started_at, finished_at}
+ /library:
+  get:
+   parameters:
+    - {in: query, name: q, schema: {type: string, maxLength: 200}, description: Rank matches within this device profile only.}
+   responses:
+    '200': {description: Creates/renews HttpOnly device cookie and returns this profile's followed series plus latest progress per series}
+ /library/{key}:
+  parameters:
+   - {$ref: '#/components/parameters/Key'}
+  put:
+   requestBody:
+    required: true
+    content:
+     application/json:
+      schema:
+       type: object
+       required: [followed]
+       additionalProperties: false
+       properties:
+        followed: {type: boolean}
+   responses:
+    '200': {description: Follow state persisted}
+    '403': {description: Invalid cross-origin mutation}
+    '404': {description: Series not found}
+ /progress/{key}:
+  parameters:
+   - {$ref: '#/components/parameters/Key'}
+  put:
+   requestBody:
+    required: true
+    content:
+     application/json:
+      schema:
+       type: object
+       required: [position, duration]
+       additionalProperties: false
+       properties:
+        position: {type: number, minimum: 0, maximum: 86400}
+        duration: {type: number, exclusiveMinimum: 0, maximum: 86400}
+        completed: {type: boolean}
+        observed_at: {type: string, format: date-time, description: Client event time; older events cannot overwrite newer progress. Optional clients default to server time.}
+   responses:
+    '200': {description: Progress persisted for device profile; stale writes ignored}
+    '400': {description: Invalid progress or JSON}
+    '404': {description: Episode not found}
+ /pairing:
+  post:
+   description: Browser profile creates a 256-bit, single-use QR ticket valid for 2 minutes; replaces its previous ticket.
+   responses:
+    '201': {description: Ticket SID, narto URI for QR and expires_at. Never contains a device bearer token.}
+ /pairing/claim:
+  post:
+   requestBody:
+    required: true
+    content:
+     application/json:
+      schema:
+       type: object
+       additionalProperties: false
+       required: [ticket, name]
+       properties:
+        ticket: {type: string, pattern: '^[0-9a-f]{64}$'}
+        name: {type: string, minLength: 1, maxLength: 80}
+   responses:
+    '201': {description: Pending device metadata, matching verification code and secret device token delivered only to the Android caller.}
+    '401': {description: Invalid, expired or already-used ticket}
+ /pairing/devices:
+  get:
+   responses:
+    '200': {description: Only this browser profile's active devices; code shown only while pending.}
+ /pairing/{key}/approve:
+  parameters:
+   - {$ref: '#/components/parameters/Key'}
+  post:
+   requestBody:
+    required: true
+    content:
+     application/json:
+      schema:
+       type: object
+       additionalProperties: false
+       required: [code]
+       properties:
+        code: {type: string, pattern: '^[0-9]{6}$'}
+   responses:
+    '200': {description: Matching code approved by the profile that created the QR}
+    '409': {description: Expired, revoked, mismatched or already-approved device}
+ /pairing/{key}:
+  parameters:
+   - {$ref: '#/components/parameters/Key'}
+  delete:
+   responses:
+    '200': {description: Device revoked within the requesting browser profile}
+ /devices/sync:
+  post:
+   security:
+    - DeviceToken: []
+   description: Transactional full-history/list merge. Maximum request 1 MiB; batches of 1000 progress and 500 follow records. Latest observed_at wins; equality preserves server state. Returns full snapshot up to 5000 records per collection.
+   requestBody:
+    required: true
+    content:
+     application/json:
+      schema:
+       type: object
+       additionalProperties: false
+       properties:
+        progress: {type: array, maxItems: 1000, items: {$ref: '#/components/schemas/DeviceProgress'}}
+        follows: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/DeviceFollow'}}
+   responses:
+    '200': {description: Authoritative progress and follows snapshot for the paired profile only; contains no media URLs}
+    '400': {description: Invalid timestamps/slugs/ranges/JSON or oversized request}
+    '401': {description: Pending, expired, revoked or invalid device token}
+    '422': {description: Snapshot storage/export limit exceeded; no partial merge committed}
+ /api/episodes/{key}/download:
+  parameters: [{$ref: '#/components/parameters/Key'}]
+  post:
+   summary: Queue a reviewed public episode in shared private Silo storage
+   requestBody:
+    required: true
+    content:
+     application/json:
+      schema: {type: object, additionalProperties: false}
+   responses:
+    '202': {description: Archive state and resource inventory, without provider URLs}
+    '404': {description: Unknown or unavailable episode}
+    '503': {description: Storage or bounded queue unavailable}
+  get:
+   summary: Read archive preparation status
+   responses:
+    '200': {description: queued/downloading/ready/failed/expired state; inventory, bytes and expires_at}
+ /api/media/{uid}/{part}:
+  parameters:
+   - {name: uid, in: path, required: true, schema: {type: string, format: uuid}}
+   - {name: part, in: path, required: true, schema: {type: string}}
+  get:
+   summary: Read a completed inventoried object within its 60-day retention
+   responses:
+    '200': {description: Stored MP4/HLS/segment/subtitle bytes}
+    '206': {description: Requested byte range}
+    '404': {description: Unknown, unfinished or expired inventory}
+  head:
+   summary: Read completed object metadata without a body
+   responses:
+    '200': {description: Content length/type/ETag/Range metadata}
+components:
+ securitySchemes:
+  DeviceToken: {type: http, scheme: bearer}
+ parameters:
+  Key:
+   in: path
+   name: key
+   required: true
+   schema: {type: string}
+   description: Typed stable string ID or resource UUID
+ schemas:
+  Series:
+   type: object
+   properties:
+    year: {type: [integer, 'null'], minimum: 1900, maximum: 2100}
+    audio: {type: string, enum: ['', dubbed, subtitled, original]}
+    status: {type: string, enum: ['', completed, ongoing]}
+    views: {type: [integer, 'null'], minimum: 0}
+    popularity: {type: [number, 'null'], minimum: 0, description: Explicit source popularity or published rating count; never rating score or local activity.}
+    discovered_at: {type: string, format: date-time}
+
+    sid: {type: string}
+    uid: {type: string, format: uuid}
+    slug: {type: string}
+    title: {type: string}
+    match_score: {type: number, minimum: 0, maximum: 1, description: Search-only relative relevance; not a rating or probability.}
+    synopsis: {type: string}
+    poster: {type: string}
+    tags: {type: array, items: {type: string}}
+    episode_count: {type: integer}
+    source_url: {type: string}
+    refreshed_at: {type: [string, 'null'], format: date-time}
+
+  DeviceProgress:
+   type: object
+   required: [slug, title, episode, position, duration, observed_at]
+   additionalProperties: false
+   properties:
+    slug: {type: string, pattern: '^[a-z0-9][a-z0-9-]{0,199}$'}
+    title: {type: string, minLength: 1, maxLength: 500}
+    episode: {type: integer, minimum: 1, maximum: 10000}
+    position: {type: number, minimum: 0, maximum: 86400}
+    duration: {type: number, exclusiveMinimum: 0, maximum: 86400}
+    completed: {type: boolean}
+    observed_at: {type: string, format: date-time}
+  DeviceFollow:
+   type: object
+   required: [slug, title, followed, observed_at]
+   additionalProperties: false
+   properties:
+    slug: {type: string, pattern: '^[a-z0-9][a-z0-9-]{0,199}$'}
+    title: {type: string, minLength: 1, maxLength: 500}
+    followed: {type: boolean}
+    observed_at: {type: string, format: date-time}

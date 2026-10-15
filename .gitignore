@@ -1,0 +1,10 @@
+.env
+node_modules/
+dist/
+*.tsbuildinfo
+.runtime/
+playwright-report/
+test-results/
+coverage/
+
+artifacts/*.apk

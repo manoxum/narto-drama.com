@@ -1,0 +1,13 @@
+# ADR 0009 — Apresentação e continuidade do leitor Android
+
+Aceite em 2026-10-14 por pedido explícito do utilizador.
+
+O Android fixa MainActivity e o leitor QR em orientação vertical. O ecrã completo conserva essa orientação e usa a janela imersiva existente. Navegação inferior apresenta quatro tabs apenas com ícones, borda inferior na selecionada, seleção acessível e alvos de toque mínimos de 48 dp; Downloads mantém acesso às mesmas tabs.
+
+FullscreenSession pertence à MainActivity e conserva a janela durante a troca automática/manual de episódio ou renovação da fonte. PlayerScreen liberta o leitor antigo sem fechar a janela e mostra um estado de preparação; após montar o próximo leitor, Fullscreen move-o para essa janela. Sair pelo botão/Back, voltar à série ou destruir a atividade encerra a sessão. Uma saída durante a preparação impede reentrada involuntária. Media3 continua protegido contra callbacks reentrantes ao atualizar o botão de ecrã completo.
+
+A fila compacta do leitor reúne anterior, velocidade, renovar, download, configurações e próximo. PlaybackSettings conserva a opção de avanço automático em SharedPreferences e reutiliza a preferência de pré-carregamento já existente. Configurações são aplicadas ao episódio atual e aos seguintes; pré-carregamento continua limitado a Wi-Fi. Desativá-lo pausa tarefas temporárias na fila/em curso sem remover downloads manuais ou arquivos temporários já concluídos. O cabeçalho mostra episódio x / n e tamanho em MB quando o arquivo está concluído; tamanho desconhecido usa — MB. Não há rótulos inferiores de episódio/tamanho/pré-carregamento nem switches permanentes; estado do download fica no ícone/tooltip/acessibilidade. Carregamento e falhas continuam explícitos.
+
+EpisodeGrid mostra apenas números e pontinhos: verde preenchido para downloads definitivos concluídos e azul contornado para pré-carregamentos temporários concluídos. Não mostra rótulos Offline/Pré-carga. Estados e explicações permanecem em contentDescription/tooltip. Transferências na fila/em curso, falhas e pré-carregamentos removidos não são anunciados como disponíveis offline. A observação dos metadados privados atualiza a grade enquanto está montada e desliga-se ao sair. Nenhuma identidade, histórico ou ficheiro guardado é substituído por alterações de apresentação.
+
+A regressão instrumentada termina um vídeo local em ecrã completo, avança para o segundo e exige a mesma janela e intenção de reprodução. Testes adicionais verificam saída/posição, tabs e ações acessíveis, orientação declarada, pontinhos atualizados e configurações persistentes, incluindo ausência de avanço quando desativado e geometria a 320 dp com fonte 1,3.

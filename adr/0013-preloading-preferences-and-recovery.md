@@ -1,0 +1,11 @@
+# ADR 0013 — Preferência e recuperação do pré-carregamento
+
+Aceite em 2026-10-15 para eliminar a necessidade de reativar repetidamente os próximos cinco episódios.
+
+No Android, a preferência preload continua nas SharedPreferences existentes e não pertence ao episódio. PreloadSchedule separa a decisão de agendamento dos controlos: prepara a janela ao abrir/reativar Wi-Fi e revisita arquivos ausentes, expirados, pausados ou falhados após um intervalo mínimo de 60 segundos. Arquivos concluídos, trabalhos ativos e falhas de espaço não são reiniciados pelo intervalo. WorkManager conserva os trabalhos ativos através de KEEP e continua a aplicar os seus atrasos/restrições. O relógio do intervalo é monotónico; a retenção continua a usar o prazo de ADR-0010. Desativar ou perder Wi-Fi cancela a elegibilidade do automatismo.
+
+Na web, somente a preferência booleana é persistida em narto:preload:v1 no localStorage. O valor inicial continua ativo e a escolha explícita false é conservada ao reabrir/recarregar. Armazenamento bloqueado não impede a reprodução. A confirmação de Wi-Fi é separada da preferência e continua necessária quando o navegador não conhece a ligação; uma mudança para ligação desconhecida invalida a confirmação. Ligações conhecidas que não sejam Wi-Fi/Ethernet, economia de dados e offline bloqueiam o pré-carregamento.
+
+usePreloading compõe a janela atual mais cinco, em série. Uma falha num episódio não impede os restantes; os incompletos voltam a ser tentados após 60 segundos ou ao regressar a rede. A saída/desativação/mudança de rede cancela a transferência e o temporizador. Transferências concluídas são reutilizadas pelo IndexedDB. Uma nova chamada pode substituir uma transferência partilhada abortada, sem herdar o cancelamento da vista anterior; a remoção de active só remove a promessa que pertence à chamada.
+
+Os testes Android injetam preferências/estado/rede/relógio/agendamento privados, sem alterar downloads pessoais. PreloadContinuationTest reproduziu o leitor preso a um único agendamento. A web tem regressões para escolhas entre aberturas/reload, retomada após falha e substituição de transferência abortada. PreloadScheduleTest cobre o limite temporal e o bloqueio em dados móveis/desativação/trabalho em curso.

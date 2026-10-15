@@ -1,0 +1,21 @@
+# Run with compose.yml. The existing Bindnet nginx-ui reaches the frontend on wnet.
+services:
+  backend:
+    dns: ['${BINDNET_DNS:-10.91.0.1}']
+    environment:
+      PUBLIC_LAN_ADDRESS: '${PUBLIC_LAN_ADDRESS:-}'
+      PUBLIC_ORIGIN: https://narto.local.com
+      SECURE_COOKIES: 'true'
+  frontend:
+    dns: ['${BINDNET_DNS:-10.91.0.1}']
+    ports: !reset []
+    expose:
+      - '8080'
+    networks:
+      default:
+      wnet:
+        aliases:
+          - '${STAGE:-main}.frontend.narto.wnet'
+networks:
+  wnet:
+    external: true

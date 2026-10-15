@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Narto Studio">
+<rect width="64" height="64" rx="16" fill="#101117"/>
+<rect x=".5" y=".5" width="63" height="63" rx="15.5" fill="none" stroke="#33343F"/>
+<path d="M18 46V18h9l15 18V18h8v28h-9L26 28v18z" fill="#F24E63"/>
+<path d="M30 27l8 5-8 5z" fill="#101117"/>
+</svg>

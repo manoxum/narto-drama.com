@@ -1,0 +1,2 @@
+# Contribuir
+Ler AGENTS.md e os documentos SoT aplicáveis antes de editar. Separar domínio, fonte, persistência e transporte. Alterações de comportamento recebem testes junto do domínio. Arquivos de implementação/teste têm até 200 linhas; diretórios até 20 arquivos. Finalizar com refatoração limitada à área alterada e executar `make check`, integração PostgreSQL e E2E aplicáveis. Arquitetura/segurança exige SoT/ADR atualizado. Nunca gravar segredos, HTML integral do player ou URLs assinadas nas fixtures/logs. Não enfraquecer gates para obter aprovação.

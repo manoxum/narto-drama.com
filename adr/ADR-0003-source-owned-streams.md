@@ -1,0 +1,13 @@
+# ADR 0003 — CDNs da fonte e validade da interpretação em cache
+
+Aceite em 13/10/2026 após depuração de reprodução em tempo real.
+
+“O Marido Rejeitado é o Rei Oculto” tinha 58 episódios na base, todos marcados como não reproduzíveis. O navegador recebeu HTTP 502 da API e permaneceu em currentTime 0/readyState 0. A página original apresentava `is_playable=true` e um endereço público em `dramabox-stream.narto-drama.com`. O endereço respondeu HTTP 206 a Range, Content-Type video/mp4, CORS `*`, Accept-Ranges bytes e cabeçalho MP4 ftyp. O adaptador descartava o endereço por ausência do host na allowlist. “A Guerreira Esquecida” revelou a mesma rejeição para HLS público em `stream-e1.narto-drama.com` (HTTP 200, CORS `*`).
+
+Adicionar os dois hosts explicitamente à allowlist padrão e aos exemplos/defaults Compose. Não abrir um proxy nem admitir todos os hosts da fonte/internet. A mídia continua a ser consumida diretamente pelo navegador; não chamar endpoints de desbloqueio ou executar scripts da fonte.
+
+O cache de mídia passa a guardar um fingerprint da versão do parser e do conjunto normalizado/ordenado de CDNs permitidos. Para o TTL ser válido, o fingerprint armazenado precisa coincidir com o atual. A migração v3 adiciona `series.media_policy` com valor vazio para dados anteriores. Ao abrir um título interpretado pela política antiga, renovar apenas aquele título sob o lock já existente, mesmo que seu timestamp ainda seja recente. IDs, listas e progresso são preservados; nenhuma varredura completa/reset é necessária. Uma mudança do parser deve alterar o token de versão em `source/policy.go`.
+
+Além da rejeição no backend, o teste HLS de “A Guerreira Esquecida” expôs um segundo problema: o Chromium anuncia suporte nativo “maybe”, mas o caminho nativo falha nesta fonte. Mantendo tudo o resto igual, forçar o caminho MSE fez a reprodução avançar além de 20 segundos. O player agora prefere hls.js/MSE quando suportado, com recuperação de manifestos/fragmentos, e preserva o HLS nativo quando MSE não está disponível. A ligação/limpeza do stream foi extraída para attachStream.ts. O teste de navegador percorre o endpoint real e exige avanço além de 20 segundos e videoWidth positivo, seguido de troca de episódio e recuperação do histórico. Traces dos testes com URLs reais ficam desativados para não persistir assinaturas; evidências de diagnóstico registram somente host, HTTP status e estado do vídeo.
+
+Se MEDIA_HOSTS estiver explicitamente configurado, ele permanece a autoridade: instalações com uma lista antiga precisam acrescentar os hosts acima para suportá-los. O fingerprint faz essa alteração invalidar apenas decisões de cache, preservando dados duráveis.

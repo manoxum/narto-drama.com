@@ -1,0 +1,9 @@
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors><certificates src="system" /></trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">narto.local.com</domain>
+        <trust-anchors><certificates src="system" /><certificates src="user" /><certificates src="@raw/bindnet_ca" /></trust-anchors>
+    </domain-config>
+</network-security-config>
