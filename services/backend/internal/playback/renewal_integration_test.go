@@ -8,22 +8,31 @@ import (
 	"narto.studio/backend/internal/source"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 )
 
-type renewalTransport struct{ calls atomic.Int32 }
+type renewalTransport struct {
+	calls atomic.Int32
+	host  string
+}
 
 func (r *renewalTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	r.calls.Add(1)
 	if !strings.HasSuffix(req.URL.Path, "/1/refresh-source") || req.Header.Get("Accept") != "application/json" || req.Header.Get("X-Requested-With") != "XMLHttpRequest" {
 		return nil, fmt.Errorf("unexpected renewal contract")
 	}
-	return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"ok":true,"episode_number":1,"direct_play_url":"https://moviebox-edge.narto-drama.com/hd/video.mp4","direct_play_is_hls":false}`)), Header: make(http.Header)}, nil
+	return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(fmt.Sprintf(`{"ok":true,"episode_number":1,"direct_play_url":"https://%s/hd/video.mp4","direct_play_is_hls":false}`, r.host))), Header: make(http.Header)}, nil
 }
 func TestPostgreSQLEpisodeRenewalCachesAndPreservesIdentity(t *testing.T) {
+	for _, host := range []string{"moviebox-edge.narto-drama.com", "melolo2.narto-drama.com"} {
+		t.Run(host, func(t *testing.T) { testRenewalCache(t, host) })
+	}
+}
+func testRenewalCache(t *testing.T, host string) {
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_URL required")
@@ -52,14 +61,20 @@ func TestPostgreSQLEpisodeRenewalCachesAndPreservesIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	transport := &renewalTransport{}
+	// A previous deployment has just cached this host as unavailable. A fresh
+	// timestamp must not hide newly reviewed media or replace the episode UID.
+	oldHosts := slices.DeleteFunc(source.New().MediaHosts, func(v string) bool { return v == host || v == "narto-drama.com" })
+	if _, err = store.Pool.Exec(ctx, "UPDATE episodes SET playable=false,stream_refreshed_at=now(),stream_policy=$2 WHERE sid=$1", ep.SID, source.MediaPolicy(oldHosts)); err != nil {
+		t.Fatal(err)
+	}
+	transport := &renewalTransport{host: host}
 	client := source.New()
 	client.Interval = 0
 	client.HTTP.Transport = transport
 	svc := &Service{Store: store, Sync: &source.Syncer{Store: store, Client: client}, TTL: 20 * time.Minute}
 	for _, key := range []string{ep.SID, before.Episodes[0].UID} {
 		stream, err := svc.Resolve(ctx, key, false)
-		if err != nil || stream.URL != "https://moviebox-edge.narto-drama.com/hd/video.mp4" || stream.HLS {
+		if err != nil || stream.URL != "https://"+host+"/hd/video.mp4" || stream.HLS {
 			t.Fatal("fresh episode", err)
 		}
 	}

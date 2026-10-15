@@ -25,7 +25,7 @@ type Client struct {
 
 func New() *Client {
 	c := &Client{Base: "https://edge.narto-drama.com", Interval: time.Second,
-		MediaHosts: []string{"wolftv.online", "nartodrama-api.online", "netshort.com", "crazymaplestudios.com", "stream-e1.narto-drama.com", "dramabox-stream.narto-drama.com", "moviebox-edge.narto-drama.com", "stream.narto-drama.com"}}
+		MediaHosts: []string{"wolftv.online", "nartodrama-api.online", "netshort.com", "crazymaplestudios.com", "narto-drama.com"}}
 	c.HTTP = &http.Client{Timeout: 25 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error {
 		if len(via) >= 3 || !SourceURL(r.URL.String()) {
 			return errRedirectDenied
@@ -51,7 +51,7 @@ func MediaURL(raw string, hosts []string) bool {
 		if h == "" {
 			continue
 		}
-		if u.Hostname() == h || strings.HasSuffix(u.Hostname(), "."+h) {
+		if strings.EqualFold(u.Hostname(), h) || strings.HasSuffix(strings.ToLower(u.Hostname()), "."+h) {
 			return true
 		}
 	}

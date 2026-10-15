@@ -19,6 +19,8 @@ e2e:
 	cd services/frontend && npm run e2e
 live-check:
 	cd services/backend && LIVE_SOURCE=1 go test -run TestLiveSource -v ./internal/source
+source-audit:
+	cd services/backend && LIVE_SOURCE=1 LIVE_SOURCE_AUDIT=1 go test -timeout 30m -count=1 -run TestLiveSourcePlaybackCoverage -v ./internal/source
 build: check
 	$(COMPOSE) build
 start:

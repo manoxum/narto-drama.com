@@ -26,6 +26,14 @@ class SourceTest {
         assertNull(Policy.slug("https://evil.test/detail/watch/story"))
         assertNull(Policy.slug("https://edge.narto-drama.com/detail/watch/../../admin"))
     }
+    @Test fun sourceDomainAndFutureSubdomainsAreApprovedMedia() {
+        listOf("narto-drama.com", "new-provider.narto-drama.com", "cdn.new-provider.narto-drama.com", "CDN.NARTO-DRAMA.COM").forEach {
+            assertTrue(Policy.media("https://$it/video.mp4"))
+        }
+        listOf("https://evil-narto-drama.com/v", "https://narto-drama.com.evil.test/v",
+            "https://narto-drama.com@evil.test/v", "https://user@narto-drama.com/v",
+            "http://cdn.narto-drama.com/v", "https://cdn.narto-drama.com:444/v").forEach { assertFalse(Policy.media(it)) }
+    }
     @Test fun titleCoverageOutranksSynopsisAndToleratesTypo() {
         val correct = Series("correct", "Rejeitando as Cinco Destinadas")
         val synopsis = Series("other", "Uma Outra História", "Rejeitando as cinco destinadas")

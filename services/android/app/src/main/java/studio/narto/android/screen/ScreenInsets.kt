@@ -7,8 +7,11 @@ import androidx.core.view.WindowInsetsCompat
 
 object ScreenInsets {
     fun apply(context: Context, view: View, pairing: Boolean) {
+        val pad = Theme.dp(context, if (pairing) 24 else 18)
+        // Establish the page gutter even when replacing an already attached root:
+        // some devices do not deliver new window insets until the bars change.
+        view.setPadding(pad, pad, pad, pad)
         ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
-            val pad = Theme.dp(context, if (pairing) 24 else 18)
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
             v.setPadding(pad, pad + bars.top, pad, pad + bars.bottom)
             insets

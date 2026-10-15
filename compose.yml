@@ -49,7 +49,7 @@ services:
    SYNC_MAX_PAGES: ${SYNC_MAX_PAGES:-10}
    SYNC_MAX_TITLES: ${SYNC_MAX_TITLES:-100}
    SECURE_COOKIES: ${SECURE_COOKIES:-false}
-   MEDIA_HOSTS: ${MEDIA_HOSTS:-wolftv.online,nartodrama-api.online,netshort.com,crazymaplestudios.com,stream-e1.narto-drama.com,dramabox-stream.narto-drama.com,moviebox-edge.narto-drama.com,stream.narto-drama.com}
+   MEDIA_HOSTS: ${MEDIA_HOSTS:-}
   depends_on:
    silo:
     condition: service_healthy

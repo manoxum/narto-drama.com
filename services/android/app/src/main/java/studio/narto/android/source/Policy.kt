@@ -5,7 +5,7 @@ import java.net.URI
 object Policy {
     const val BASE = "https://edge.narto-drama.com"
     val mediaHosts = setOf("wolftv.online", "nartodrama-api.online", "netshort.com", "crazymaplestudios.com",
-        "stream-e1.narto-drama.com", "dramabox-stream.narto-drama.com", "moviebox-edge.narto-drama.com", "stream.narto-drama.com")
+        "narto-drama.com")
     val mediaCacheKey = "android-public-media-parser-v5-source-representation:" + mediaHosts.sorted().joinToString(",")
     private fun uri(value: String): URI? = runCatching { URI(value) }.getOrNull()?.takeIf {
         it.scheme == "https" && it.userInfo == null && it.port == -1 && !it.host.isNullOrEmpty()
