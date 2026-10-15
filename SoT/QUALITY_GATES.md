@@ -1,6 +1,7 @@
 # Required quality gates
 `make check`: structural file/domain gates; gofmt check; go vet; Go unit/integration tests; race detector; TypeScript; ESLint; Vitest; production build.
 `make integration`: require TEST_DATABASE_URL, test real migration idempotency, identity immutability/upsert, library isolation and progress.
+`make source-audit`: opt-in audit through the real source adapter of up to ten public catalog pages and every listed playable episode. Detects media-policy/parser rejections; source downtime fails the gate. The targeted live web test verifies episodes 1, 2, 41 and 81 of `(Dublado)Eu Não Serei Padrasto!` with decoded video dimensions and advancing playback in desktop/mobile. Signed media URLs are excluded from fixtures, traces and reports. This gate checks advertised media compatibility rather than every byte of every episode.
 `make e2e`: Playwright catalog/details/search/list/mobile/keyboard flows against deterministic network fixtures; `LIVE_APP=1` opts into browser HLS/history verification against a running real backend. `make live-check` validates the public source without persisting signed URLs.
 CI runs PostgreSQL integration, all gates, E2E and dependency vulnerability checks. Changes may not redefine checks to make failures disappear. Build/restart preserves named database volumes.
 
