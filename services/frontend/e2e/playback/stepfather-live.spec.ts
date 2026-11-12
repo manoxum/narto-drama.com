@@ -6,7 +6,9 @@ test("Eu Não Serei Padrasto reproduz início, meio e último episódio", async 
 }) => {
   test.skip(process.env.LIVE_APP !== "1", "Opt-in: fonte e serviços reais");
   test.setTimeout(180000);
-  await page.goto("/#series/series%3Adublado-eu-nao-serei-padrasto");
+  await page.goto(
+    `${process.env.LIVE_APP_ORIGIN ?? "https://narto.local.com"}/#series/series%3Adublado-eu-nao-serei-padrasto`,
+  );
   await page
     .getByRole("button", { name: "Assistir", exact: true })
     .click({ timeout: 45000 });
@@ -29,6 +31,17 @@ test("Eu Não Serei Padrasto reproduz início, meio e último episódio", async 
       .poll(() => video.evaluate((v) => (v as HTMLVideoElement).videoWidth), {
         timeout: 10000,
       })
+      .toBeGreaterThan(0);
+    await expect
+      .poll(
+        () =>
+          video.evaluate(
+            (v) =>
+              (v as HTMLVideoElement).getVideoPlaybackQuality()
+                .totalVideoFrames,
+          ),
+        { timeout: 30000 },
+      )
       .toBeGreaterThan(0);
     await expect(page.getByRole("alert")).not.toBeVisible();
     await expect(page.getByRole("dialog")).toContainText(

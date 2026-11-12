@@ -1,6 +1,6 @@
 package studio.narto.android
 
-import androidx.activity.ComponentActivity
+import studio.narto.android.pip.PictureInPictureActivity
 import androidx.activity.OnBackPressedCallback
 import android.app.AlertDialog
 import android.os.Bundle
@@ -25,7 +25,7 @@ import studio.narto.android.offline.OfflineStore
 import studio.narto.android.offline.DownloadsScreen
 
 @androidx.media3.common.util.UnstableApi
-class MainActivity : ComponentActivity() {
+class MainActivity : PictureInPictureActivity() {
     private lateinit var local: LocalDatabase
     private lateinit var episodes: EpisodeStore
     private lateinit var history: HistoryStore
@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
     private var catalog: CatalogScreen? = null
     private var detail: Detail? = null
     private var player: PlayerScreen? = null
+    override val picturePlayer get() = player
     private val presentation by lazy { FullscreenSession(this) }
     private var selectedSlug: String? = null
     private var restoreEpisode: Int? = null
@@ -124,16 +125,14 @@ class MainActivity : ComponentActivity() {
         val followed = history.follows().any { it.slug == value.series.slug && it.followed }
         show(DetailScreen(this, value, followed, history.progress().firstOrNull { it.slug == value.series.slug }, images, ::showCatalog, {
             history.follow(Follow(value.series.slug, !followed, System.currentTimeMillis())); SyncWork.now(this); showDetail(value)
-        }, ::play).root)
+        }, ::play, refresh = { task({ source.detail(value.series.slug, force = true) }) { fresh -> images.invalidate(); showDetail(fresh) } }).root)
     }
     private fun play(number: Int, renew: Boolean = false) {
         val current = detail ?: return
         if (!renew) recovery.reset()
         episodeNumber = number
         generation++; stopPlayer(true); route = "player"
-        task({ OfflineStore(this).ready(current.series.slug, number)?.let { saved ->
-            current.copy(episodes = current.episodes.map { if (it.number == number) saved else it })
-        } ?: source.playback(current.series.slug, number, renew) }) { fresh ->
+        task({ studio.narto.android.offline.SavedPlayback.resolve(this,current,number,source,renew) }) { fresh ->
             detail = fresh
             val episode = fresh.episodes.firstOrNull { it.number == number && it.playable }
             if (episode == null) { toast("Vídeo público incompatível ou indisponível"); showDetail(fresh) }

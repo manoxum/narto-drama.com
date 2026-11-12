@@ -21,6 +21,7 @@ data class Series(val slug: String, val title: String, val synopsis: String = ""
 data class CachedStream(val group: Int, val track: Int)
 data class Episode(val number: Int, val title: String, val playable: Boolean, val media: String,
     val subtitle: String, val hls: Boolean, val resolvedAt: Long = 0, val cachedStreams: List<CachedStream> = emptyList()) {
+    val canAttemptPlayback: Boolean get() = playable || resolvedAt == 0L
     fun json() = JSONObject().put("number", number).put("title", title).put("playable", playable)
         .put("media", media).put("subtitle", subtitle).put("hls", hls).put("resolved_at", resolvedAt)
         .put("cached_streams", JSONArray(cachedStreams.map { JSONObject().put("group", it.group).put("track", it.track) }))

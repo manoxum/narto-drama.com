@@ -12,7 +12,7 @@ class HomeSectionsTest {
     private fun progress(slug: String, episode: Int, completed: Boolean, observed: Long) = Progress(slug, episode, 20.0, 100.0, completed, observed)
     @Test fun continuationUsesLatestProgressAndSkipsFinishedSeriesAndUnavailableEpisodes() {
         val history = listOf(progress("story-1", 1, false, 1), progress("story-1", 2, true, 5), progress("story-2", 3, false, 9), progress("story-3", 4, true, 10))
-        val episodes = (1..4).map { Episode(it, "Episode $it", it != 3, "", "", false) }
+        val episodes = (1..4).map { Episode(it, "Episode $it", it != 3, "", "", false, resolvedAt = 1) }
         val shelves = HomeSections.build(catalog, history, emptyList(), emptyList(), mapOf("story-1" to episodes))
         val continuing = shelves.single { it.title == "Continuar a assistir" }.items
         assertEquals("Em destaque", shelves.first().title)

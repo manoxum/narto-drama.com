@@ -59,7 +59,9 @@ class LiveFlowTest {
             waitFor(scenario) { list -> list.filterIsInstance<TextView>().any { it.text.toString().startsWith("Ep. $playedEpisode ·") } }
         }
     }
+    @Test fun reportedPatrimonioTitleRendersAndResumes() = testTitle("patrimonio secreto dublado", "Patrimônio Secreto(Dublado)")
     @Test fun reportedMovieboxTitleUsesRenewalAndPlays() = testTitle("mudar pro interior casar com um bilionario", "Mudar pro Interior, Casar com um Bilionário!")
+    @Test fun reportedStepfatherHevcTitleRendersAndResumes() = testTitle("dublado eu nao serei padrasto", "(Dublado)Eu Não Serei Padrasto!")
     @Test fun reportedDubbedWealthTitlePlaysAndSavesHistory() = testTitle("meu dom da riqueza dublado", "Meu Dom da Riqueza(Dublado)")
     @Test fun typoSearchAndDirectPlayback() = testTitle("rejeitando as cindo destinadas", "Rejeitando as Cinco Destinadas")
     @Test fun reportedHlsTitlePlaysAndSavesHistory() = testTitle("o marido rejeitado e o rei oculto", "O Marido Rejeitado é o Rei Oculto")

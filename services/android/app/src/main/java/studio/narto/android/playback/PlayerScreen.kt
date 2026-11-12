@@ -10,10 +10,12 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.StreamKey
+import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.datasource.DataSource
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.PlayerControlView
 import studio.narto.android.model.Detail
 import studio.narto.android.model.Episode
 import studio.narto.android.model.Progress
@@ -32,8 +34,12 @@ class PlayerScreen(private val context: Context, private val detail: Detail, pri
     val root = Theme.column(context, 12)
     private val handler = Handler(Looper.getMainLooper())
     private var released = false
-    private val settings = PlaybackSettings(context)
+    private val settings = PlaybackSettings(context) { enabled ->
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled).build()
+    }
     private lateinit var fullscreen: Fullscreen
+    private lateinit var picture: studio.narto.android.pip.PictureLayout
+    private var pictureFullscreen = false
     private var downloads: studio.narto.android.offline.DownloadControls? = null
     private var offlineRecovery: studio.narto.android.offline.OfflineRecovery? = null
     private val caption = Theme.eyebrow(context, "EPISÓDIO ${episode.number} / ${detail.episodes.size} · — MB").apply {
@@ -61,21 +67,29 @@ class PlayerScreen(private val context: Context, private val detail: Detail, pri
             info.show(player.duration, player.currentPosition, player.videoFormat?.width ?: 0, player.videoFormat?.height ?: 0)
         })
         root.addView(header); root.addView(Theme.space(context, 12))
-        val view = PlayerView(context).apply {
+        val previous = detail.episodes.lastOrNull { it.number < episode.number && it.canAttemptPlayback }
+        val next = detail.episodes.firstOrNull { it.number > episode.number && it.canAttemptPlayback }
+        val view = SwipePlayerView(context) { direction ->
+            val target = if (direction > 0) next else previous
+            if (!released && target != null) play(target.number)
+        }.apply {
             this.player = this@PlayerScreen.player; keepScreenOn = true
             setShowSubtitleButton(true); setShowNextButton(false); setShowPreviousButton(false)
+            subtitleView?.let(SubtitleAppearance::apply)
             contentDescription = "Leitor do episódio ${episode.number}"
             background = Theme.rounded(android.graphics.Color.BLACK, Theme.dp(context, 8).toFloat())
             clipToOutline = true; elevation = Theme.dp(context, 2).toFloat()
             controllerShowTimeoutMs = 2500
+            setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
+                if (visibility == android.view.View.VISIBLE && isControllerFullyVisible && player?.isPlaying == true)
+                    showController()
+            })
             setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
             overlayFrameLayout?.addView(status.root, android.widget.FrameLayout.LayoutParams(-1, -1))
         }
-        fullscreen = Fullscreen(context, view, presentation)
+        fullscreen = Fullscreen(context, view, presentation, "EPISÓDIO ${episode.number} / ${detail.episodes.size}")
         root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(Theme.space(context, 12))
-        val previous = detail.episodes.lastOrNull { it.number < episode.number && it.playable }
-        val next = detail.episodes.firstOrNull { it.number > episode.number && it.playable }
         if (offline) {
             downloads = studio.narto.android.offline.DownloadControls(context, detail, episode) { bytes ->
                 val size = if (bytes > 0) String.format(java.util.Locale.forLanguageTag("pt-PT"), "%.1f MB", bytes / (1024.0 * 1024)) else "— MB"
@@ -88,6 +102,10 @@ class PlayerScreen(private val context: Context, private val detail: Detail, pri
         val controls = PlaybackControls(context, previous?.let { { play(it.number) } }, next?.let { { play(it.number) } },
             renew, player::setPlaybackSpeed, downloads?.button, settings::show)
         root.addView(controls.root)
+        picture = studio.narto.android.pip.PictureLayout(root, view)
+        (context as? studio.narto.android.pip.PictureInPictureActivity)?.let { activity ->
+            header.addView(Controls.icon(context, R.drawable.ic_pip, "Janela flutuante") { activity.openPictureInPicture() })
+        }
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
@@ -96,7 +114,12 @@ class PlayerScreen(private val context: Context, private val detail: Detail, pri
                 }
                 if (state == Player.STATE_ENDED) { flush(true); if (settings.autoNext && next != null) play(next.number) }
             }
-            override fun onIsPlayingChanged(isPlaying: Boolean) { if (!isPlaying) flush() }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // Rearm hiding even if playback starts during Media3's controller show animation.
+                if (isPlaying && view.findViewById<PlayerControlView>(androidx.media3.ui.R.id.exo_controller).isVisible)
+                    view.showController()
+                if (!isPlaying) flush()
+            }
             override fun onPlayerError(error: PlaybackException) {
                 val networkError = error.errorCode in setOf(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
                     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS)
@@ -111,8 +134,10 @@ class PlayerScreen(private val context: Context, private val detail: Detail, pri
         })
         val item = MediaItem.Builder().setMediaId("${detail.series.slug}:${episode.number}").setUri(episode.media).setMimeType(if (episode.hls) MimeTypes.APPLICATION_M3U8 else MimeTypes.VIDEO_MP4)
         if (episode.cachedStreams.isNotEmpty()) item.setStreamKeys(episode.cachedStreams.map { StreamKey(it.group, it.track) })
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !settings.subtitles).build()
         if (episode.subtitle.isNotBlank()) item.setSubtitleConfigurations(listOf(MediaItem.SubtitleConfiguration.Builder(Uri.parse(episode.subtitle))
-            .setMimeType(if (episode.subtitle.contains(".srt")) MimeTypes.APPLICATION_SUBRIP else MimeTypes.TEXT_VTT).setLanguage("pt").build()))
+            .setMimeType(if (episode.subtitle.substringBefore("?").endsWith(".srt", true)) MimeTypes.APPLICATION_SUBRIP else MimeTypes.TEXT_VTT)
+            .setLabel("Legendas").setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()))
         player.setMediaItem(item.build(), (resume * 1000).toLong()); player.prepare(); player.playWhenReady = autoplay
         handler.postDelayed(ticker, 15000)
     }
@@ -125,13 +150,32 @@ class PlayerScreen(private val context: Context, private val detail: Detail, pri
         if (completed || position / duration >= .95) studio.narto.android.offline.OfflineRetention.watched(context, detail.series.slug, episode.number)
         save(Progress(detail.series.slug, episode.number, position, duration, completed, System.currentTimeMillis()))
     }
-    fun resumeFullscreen() { fullscreen.resume() }
+    val pictureAspectRatio: android.util.Rational get() {
+        val size = player.videoSize
+        return if (size.width > 0 && size.height > 0 && size.width.toFloat() / size.height in .42f..2.39f)
+            android.util.Rational(size.width, size.height) else android.util.Rational(16, 9)
+    }
+    val captionsEnabled get() = settings.subtitles
+    fun toggleCaptions() { settings.subtitles = !settings.subtitles }
+    fun pictureInPicture(active: Boolean) {
+        if (active) {
+            if (!pictureFullscreen) pictureFullscreen = fullscreen.active
+            fullscreen.exit(); picture.show()
+        } else {
+            picture.restore()
+            if (pictureFullscreen) { pictureFullscreen = false; fullscreen.enter() }
+        }
+    }
+    fun resumeFullscreen() {
+        if ((context as? android.app.Activity)?.isInPictureInPictureMode == true) pictureInPicture(true)
+        else fullscreen.resume()
+    }
     fun shouldPlay() = !released && player.playWhenReady
     fun pause() { if (!released) { flush(); player.pause() } }
     fun release(preserveFullscreen: Boolean = false) {
         if (released) return
         flush(); released = true
-        downloads?.release(); offlineRecovery?.release(); settings.close(); info.close()
+        picture.restore(); downloads?.release(); offlineRecovery?.release(); settings.close(); info.close()
         fullscreen.release(preserveFullscreen); handler.removeCallbacksAndMessages(null); player.release()
         MediaStorage.deactivate(detail.series.slug, episode.number)
         studio.narto.android.offline.Downloads.cleanup(context)

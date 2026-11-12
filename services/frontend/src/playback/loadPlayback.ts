@@ -21,7 +21,7 @@ export async function loadPlayback(
       local?.release();
       return { subtitle: "", local: !!local, release: () => {} };
     }
-    const release = await attachStream(element, stream, signal, fail);
+    const release = await attachStream(element, stream, signal, fail, sid);
     return {
       subtitle: stream.subtitle,
       local: !!local,

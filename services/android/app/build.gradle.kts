@@ -15,6 +15,7 @@ android {
 }
 dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.2.0")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("org.jsoup:jsoup:1.21.2")
     implementation("androidx.media3:media3-exoplayer:1.9.3")

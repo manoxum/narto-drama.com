@@ -18,7 +18,7 @@ data class EpisodeAvailability(val enabled: Boolean, val offline: Boolean, val p
                 "expired" -> "Pré-carregamento removido"
                 else -> ""
             }
-            return EpisodeAvailability(episode.playable || ready, ready, entry?.pinned == true, "Episódio ${episode.number}${if (state.isEmpty()) "" else " · $state"}")
+            return EpisodeAvailability(episode.canAttemptPlayback || ready, ready, entry?.pinned == true, "Episódio ${episode.number}${if (state.isEmpty()) "" else " · $state"}")
         }
     }
 }

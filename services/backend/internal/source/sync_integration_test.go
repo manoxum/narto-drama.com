@@ -110,3 +110,42 @@ func TestPostgreSQLCursorPersistsAcrossRuns(t *testing.T) {
 		t.Fatal("discovery cursor not durable", got, err)
 	}
 }
+
+func TestPostgreSQLExplicitEmptyDetailRefreshPreservesEpisodes(t *testing.T) {
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("TEST_DATABASE_URL required")
+	}
+	ctx := context.Background()
+	store, err := catalog.Open(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Pool.Close()
+	slug := fmt.Sprintf("empty-%d", time.Now().UnixNano())
+	series := catalog.Series{SID: "series:" + slug, Slug: slug, Title: "Empty", Tags: []string{}, SourceURL: "https://edge.narto-drama.com/detail/watch/" + slug}
+	if err = store.Discover(ctx, []catalog.Series{series}); err != nil {
+		t.Fatal(err)
+	}
+	defer store.Pool.Exec(ctx, "DELETE FROM series WHERE slug=$1", slug)
+	transport := &syncTransport{detail: fixture(t, "detail")}
+	client := New()
+	client.Interval = 0
+	client.HTTP.Transport = transport
+	syncer := &Syncer{Store: store, Client: client}
+	if err = syncer.Refresh(ctx, series.SID, 0); err != nil {
+		t.Fatal(err)
+	}
+	before, err := store.Detail(ctx, series.SID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport.detail = fixture(t, "empty-detail")
+	if err = syncer.Refresh(ctx, series.SID, 0); err != nil {
+		t.Fatal("explicit empty upstream detail must complete its refresh", err)
+	}
+	after, err := store.Detail(ctx, series.SID)
+	if err != nil || after.RefreshedAt == nil || after.MetadataVersion != 1 || len(after.Episodes) != len(before.Episodes) || after.Episodes[0].UID != before.Episodes[0].UID {
+		t.Fatal("metadata refresh must preserve cached episode identities", err)
+	}
+}

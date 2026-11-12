@@ -3,20 +3,34 @@ import { Maximize, Minimize } from "lucide-react";
 
 export function FullscreenButton({
   target,
-  video,
 }: {
   target: RefObject<HTMLDivElement | null>;
-  video: RefObject<HTMLVideoElement | null>;
 }) {
   const [active, setActive] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     const element = target.current;
-    const changed = () =>
-      setActive(document.fullscreenElement === target.current);
+    const changed = () => {
+      const fullscreen = document.fullscreenElement === element;
+      if (element) element.dataset.fullscreen = String(fullscreen);
+      setActive(fullscreen);
+    };
+    const fallbackExit = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (
+        element?.dataset.fullscreen === "true" &&
+        !document.fullscreenElement
+      ) {
+        element.dataset.fullscreen = "false";
+        setActive(false);
+        event.stopImmediatePropagation();
+      }
+    };
     document.addEventListener("fullscreenchange", changed);
+    document.addEventListener("keydown", fallbackExit, true);
     return () => {
       document.removeEventListener("fullscreenchange", changed);
+      document.removeEventListener("keydown", fallbackExit, true);
       if (document.fullscreenElement === element)
         void document.exitFullscreen();
     };
@@ -24,14 +38,16 @@ export function FullscreenButton({
   const toggle = async () => {
     setError("");
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else if (target.current?.requestFullscreen)
+      if (active && !document.fullscreenElement) {
+        if (target.current) target.current.dataset.fullscreen = "false";
+        setActive(false);
+      } else if (document.fullscreenElement) await document.exitFullscreen();
+      else if (document.fullscreenEnabled && target.current?.requestFullscreen)
         await target.current.requestFullscreen();
       else {
-        const native = video.current as
-          (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
-        if (!native?.webkitEnterFullscreen) throw new Error();
-        native.webkitEnterFullscreen();
+        if (!target.current) throw new Error();
+        target.current.dataset.fullscreen = "true";
+        setActive(true);
       }
     } catch {
       setError("Não foi possível abrir o ecrã completo neste navegador.");

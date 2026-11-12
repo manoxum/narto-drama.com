@@ -8,7 +8,7 @@ import studio.narto.android.screen.Theme
 
 /** Preferences belong to the session, never to an individual episode view. */
 @androidx.media3.common.util.UnstableApi
-class PlaybackSettings(private val context: Context) {
+class PlaybackSettings(private val context: Context, private val captionsChanged: (Boolean) -> Unit = {}) {
     private val playback = context.getSharedPreferences("playback-settings", Context.MODE_PRIVATE)
     private val downloads = context.getSharedPreferences("download-settings", Context.MODE_PRIVATE)
     private var dialog: AlertDialog? = null
@@ -21,6 +21,9 @@ class PlaybackSettings(private val context: Context) {
             downloads.edit().putBoolean("preload", value).apply()
             if (!value) studio.narto.android.offline.Downloads.pausePreload(context.applicationContext)
         }
+    var subtitles: Boolean
+        get() = playback.getBoolean("subtitles", true)
+        set(value) { playback.edit().putBoolean("subtitles", value).apply(); captionsChanged(value) }
     fun show() {
         close()
         val content = Theme.column(context, 20)
@@ -32,6 +35,7 @@ class PlaybackSettings(private val context: Context) {
             setOnCheckedChangeListener { _, value -> change(value) }
         }
         content.addView(option("Avançar automaticamente", autoNext) { autoNext = it })
+        content.addView(option("Legendas", subtitles) { subtitles = it })
         content.addView(option("Pré-carregar próximos 5", preload) { preload = it })
         content.addView(Theme.text(context, "Pré-carregamento apenas em Wi-Fi. Os downloads manuais continuam disponíveis.", 12f, Theme.muted))
         dialog = AlertDialog.Builder(context).setTitle("Configurações do leitor").setView(content)

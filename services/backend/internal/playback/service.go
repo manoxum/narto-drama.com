@@ -55,6 +55,7 @@ func (s *Service) Resolve(ctx context.Context, key string, force bool) (Stream, 
 	if err != nil {
 		return v, err
 	}
+	v.HLS = v.HLS || source.HLSMedia(v.URL)
 	if fresh && !playable {
 		return Stream{}, ErrUnavailable
 	}

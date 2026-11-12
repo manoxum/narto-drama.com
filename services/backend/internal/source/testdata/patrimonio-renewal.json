@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "episode_number": 1,
+  "play_url": "https://video-v6.mydramawave.com/public/playlist.m3u8",
+  "direct_play_url": "https://video-v6.mydramawave.com/public/playlist.m3u8",
+  "direct_audio_url": "",
+  "direct_play_is_hls": true,
+  "multi_resolutions": [
+    {
+      "resolution": 1080,
+      "label": "1080p",
+      "codec": "h264",
+      "stream_url": "https://stream.narto-drama.com/e/m/public-1080",
+      "is_default": true
+    },
+    {
+      "resolution": 720,
+      "label": "720p",
+      "codec": "h264",
+      "stream_url": "https://stream.narto-drama.com/e/m/public-720",
+      "is_default": false
+    },
+    {
+      "resolution": 540,
+      "label": "540p",
+      "codec": "h264",
+      "stream_url": "https://stream.narto-drama.com/e/m/public-540",
+      "is_default": false
+    }
+  ],
+  "route_episode_number": 1,
+  "is_playable": true
+}

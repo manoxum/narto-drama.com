@@ -6,7 +6,8 @@ import studio.narto.android.model.Detail
 import studio.narto.android.storage.LocalDatabase
 import studio.narto.android.storage.EpisodeStore
 
-class CatalogRepository(context: Context, private val local: LocalDatabase, private val episodes: EpisodeStore, cacheName: String = "source-cache") : CatalogDiscovery, AutoCloseable {
+class CatalogRepository(context: Context, private val local: LocalDatabase, private val episodes: EpisodeStore, cacheName: String = "source-cache",
+    private val fetchDetail: ((String) -> String)? = null) : CatalogDiscovery, AutoCloseable {
     private val http = SourceHttp()
     private val searchHttp = SourceHttp(timeoutSeconds = 12, maxAttempts = 1)
     override fun cancelSearch() = searchHttp.cancel()
@@ -33,6 +34,16 @@ class CatalogRepository(context: Context, private val local: LocalDatabase, priv
         return page
     }
     fun catalogDue() = local.catalog().isEmpty() || cache.getLong("catalog-checked", 0) < System.currentTimeMillis() - 30 * 60 * 1000
+    fun subtitle(slug: String, number: Int): String {
+        val key = "subtitle-empty:$slug:$number"
+        if (cache.getLong(key, 0) > System.currentTimeMillis()) return ""
+        val request = SourceHttp(timeoutSeconds = 6, maxAttempts = 1)
+        return try {
+            DetailParser.renewed(request.get(Policy.renewal(slug,number),true),number).subtitle.also {
+                if (it.isEmpty()) cache.edit().putLong(key,System.currentTimeMillis()+2*60*1000).apply()
+            }
+        } finally { request.close() }
+    }
     override fun search(query: String): Boolean {
         if (query.trim().length < 3) return false
         val key = "search:" + Ranking.normalize(query)
@@ -53,17 +64,19 @@ class CatalogRepository(context: Context, private val local: LocalDatabase, priv
         if (!force && cached != null && cache.getLong("detail:$slug", 0) > System.currentTimeMillis() - 6 * 60 * 60 * 1000) return cached
         val series = local.series(slug) ?: throw SourceFailure("Série não encontrada")
         return try {
-            val detail = DetailParser.parse(http.get(Policy.detail(slug)), series)
+            val url = Policy.detail(slug)
+            val detail = DetailParser.parse(fetchDetail?.invoke(url) ?: http.get(url), series)
             episodes.save(detail)
             cache.edit().putLong("detail:$slug", System.currentTimeMillis()).apply()
             detail
         } catch (e: Exception) {
-            if (e is InterruptedException || Thread.currentThread().isInterrupted || cached == null) throw e
+            if (force || e is InterruptedException || Thread.currentThread().isInterrupted || cached == null) throw e
             cached
         }
     }
     fun playback(slug: String, number: Int, force: Boolean = false): Detail {
-        val current = episodes.detail(slug) ?: detail(slug)
+        val cached = episodes.detail(slug) ?: detail(slug)
+        val current = cached.copy(episodes = cached.episodes.map { it.copy(hls = it.hls || Policy.hls(it.media)) })
         val old = current.episodes.firstOrNull { it.number == number } ?: throw SourceFailure("Episódio não encontrado")
         if (!force) episodes.freshEpisode(slug, number)?.let { fresh ->
             return current.copy(episodes = current.episodes.map { if (it.number == number) fresh else it })

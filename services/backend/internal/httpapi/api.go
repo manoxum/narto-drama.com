@@ -41,6 +41,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /api/series/{key}", a.detail)
 	mux.HandleFunc("GET /api/sync/status", a.status)
 	mux.HandleFunc("GET /api/episodes/{key}/stream", a.stream)
+	mux.HandleFunc("GET /api/episodes/{key}/subtitles", a.subtitles)
 	mux.HandleFunc("GET /api/library", a.personal)
 	mux.HandleFunc("PUT /api/library/{key}", a.follow)
 	mux.HandleFunc("PUT /api/progress/{key}", a.progress)

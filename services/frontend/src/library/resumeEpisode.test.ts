@@ -2,6 +2,14 @@ import { expect, test } from "vitest";
 import { resumeEpisode } from "./resumeEpisode";
 import type { LibraryEntry } from "../catalog/contracts";
 import { detail } from "../../e2e/catalog/fixture";
+test("episodes awaiting public renewal remain selectable when HTML has no playable media", () => {
+  const episodes = detail.episodes.map((episode) => ({
+    ...episode,
+    playable: false,
+  }));
+  expect(resumeEpisode(episodes)?.number).toBe(1);
+  expect(resumeEpisode([])).toBeUndefined();
+});
 test("resumption matches history and moves past completed or unavailable episodes", () => {
   const episodes = [1, 2, 3, 4].map((number) => ({
     ...detail.episodes[0],

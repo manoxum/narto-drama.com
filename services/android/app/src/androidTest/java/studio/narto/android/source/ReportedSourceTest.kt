@@ -11,6 +11,21 @@ import studio.narto.android.model.Series
 import java.net.URI
 
 class ReportedSourceTest {
+    @Test fun reportedTitlePublishesPortugueseSubtitlesAtBeginningMiddleAndEnd() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("live_source") == "1")
+        val slug="tenho-6-anos-e-meus-irmaos-sao-lendas"
+        val http=SourceHttp()
+        try {
+            val detail=DetailParser.parse(http.get(Policy.detail(slug)),Series(slug,"Tenho 6 Anos e Meus Irmãos São Lendas"))
+            assertTrue(detail.episodes.isNotEmpty())
+            for (number in listOf(detail.episodes.first().number,detail.episodes[detail.episodes.size/2].number,detail.episodes.last().number).distinct()) {
+                val episode=DetailParser.renewed(http.get(Policy.renewal(slug,number),true),number)
+                assertTrue("Reported episode lost its available subtitle",Policy.media(episode.subtitle))
+                val caption=http.get(episode.subtitle)
+                assertTrue("Public caption has no WebVTT cues",caption.trimStart('\ufeff',' ','\n','\r').startsWith("WEBVTT") && caption.contains("-->"))
+            }
+        } finally {http.close()}
+    }
     // Diagnostics expose only hostnames, never provider tickets or signed URLs.
     private fun hosts(raw: JSONObject) = listOf("play_url", "direct_play_url").map {
         runCatching { URI(raw.optString(it)).host }.getOrNull()

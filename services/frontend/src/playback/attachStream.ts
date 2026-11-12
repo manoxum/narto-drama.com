@@ -1,3 +1,4 @@
+import { needsMP4Decoder, watchMP4Frames } from "./mp4Recovery";
 import type { Stream } from "../catalog/contracts";
 
 export async function attachStream(
@@ -5,8 +6,13 @@ export async function attachStream(
   stream: Stream,
   signal: AbortSignal,
   fail: (recoverable?: boolean, decoder?: boolean) => void,
+  episode: string,
 ): Promise<() => void> {
   if (signal.aborted) return () => {};
+  // Captions are fetched separately into local WebVTT blobs; native MP4 never
+  // needs CORS just because its episode has subtitles.
+  if (stream.hls) element.crossOrigin = "anonymous";
+  else element.removeAttribute("crossorigin");
   if (stream.hls) {
     const { default: Hls } = await import("hls.js");
     if (signal.aborted) return () => {};
@@ -30,7 +36,17 @@ export async function attachStream(
     if (!element.canPlayType("application/vnd.apple.mpegurl"))
       throw new Error("Este navegador não suporta este formato de vídeo.");
   }
+  if (!stream.hls && needsMP4Decoder(element, episode)) {
+    const { decodedMP4 } = await import("./decodedMP4");
+    if (signal.aborted) return () => {};
+    return decodedMP4(element, stream.url, signal, (network) =>
+      fail(network, !network),
+    );
+  }
+  const release = stream.hls
+    ? () => {}
+    : watchMP4Frames(element, episode, () => fail(false, true));
   element.src = stream.url;
   element.load();
-  return () => {};
+  return release;
 }

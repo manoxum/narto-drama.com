@@ -20,3 +20,5 @@ O catálogo e os históricos do PostgreSQL local foram copiados com pg_dump/pg_r
 `make start/stop/logs/sync/build` usam a integração Bindnet por padrão e selecionam `.runtime/docker.env` quando existe, ou `.env` em instalações novas. `make COMPOSE_FILES="-f compose.yml" start` permite explicitamente o modo de acesso por porta. Alterar a LAN/endereço do servidor exige atualizar PUBLIC_LAN_ADDRESS e gerar um novo QR para dispositivos que usavam a indicação antiga; histórico preserva-se.
 
 O nginx frontend usa expires para cache de HTML/assets, preservando a herança de CSP, X-Frame-Options e outros cabeçalhos de segurança nas localizações. HTML revalida; assets com hash têm max-age de um ano.
+
+O proxy interno frontend → backend usa upstream Nginx com zona partilhada e resolução dinâmica pelo DNS Docker (`127.0.0.11`, validade de cinco segundos). Uma mudança de IP do backend é absorvida sem recarregar o frontend. `scripts/tests/proxy-dns.sh` valida a recuperação com dois endereços distintos e o backend anterior parado.

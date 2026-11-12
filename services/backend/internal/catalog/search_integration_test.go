@@ -47,6 +47,18 @@ func TestPostgreSQLSearchRanksTokensTyposAccentsAndSynopsis(t *testing.T) {
 	if err != nil || len(page.Items) == 0 || page.Items[0].Slug != prefix+"-3" {
 		t.Fatal("synopsis search failed", err)
 	}
+	first, err := store.List(ctx, Filter{Query: "rejeitando destinadas", Tag: prefix, Size: 1})
+	if err != nil || first.Total < 2 || len(first.Items) != 1 {
+		t.Fatal("first page must include the full matching count", err)
+	}
+	last, err := store.List(ctx, Filter{Query: "rejeitando destinadas", Tag: prefix, Size: 1, Page: first.Total})
+	if err != nil || last.Total != first.Total || len(last.Items) != 1 || last.Items[0].UID == first.Items[0].UID {
+		t.Fatal("ranking pagination lost matches or duplicated the first result", err)
+	}
+	beyond, err := store.List(ctx, Filter{Query: "rejeitando destinadas", Tag: prefix, Size: 1, Page: first.Total + 1})
+	if err != nil || beyond.Total != first.Total || len(beyond.Items) != 0 {
+		t.Fatal("empty page must retain the full matching count", err)
+	}
 	page, err = store.List(ctx, Filter{Query: "zzzzinexistentexxxx", Tag: prefix})
 	if err != nil || page.Total != 0 {
 		t.Fatal("irrelevant matches returned", err)

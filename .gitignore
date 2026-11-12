@@ -8,3 +8,5 @@ test-results/
 coverage/
 
 artifacts/*.apk
+/.harness/
+/scripts/android/__pycache__/

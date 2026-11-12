@@ -17,7 +17,7 @@ export function usePlayback(
   const [error, setError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [subtitle, setSubtitle] = useState("");
+  const [subtitle, setSubtitle] = useState<string | null>(null);
   const [needsGesture, setNeedsGesture] = useState(false);
   const [revision, setRevision] = useState(0);
   const resumeRef = useRef(resume);
@@ -36,7 +36,7 @@ export function usePlayback(
       recovery.current = recoveryState(episode.sid);
     setError("");
     setLoading(true);
-    setSubtitle("");
+    setSubtitle(null);
     setSaveError("");
     setNeedsGesture(false);
     const save = (completed = false, keepalive = false) => {

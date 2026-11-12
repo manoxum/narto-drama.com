@@ -103,7 +103,7 @@ class ControlsTest {
     }
     @Test fun continueAfterCompletedEpisodeSelectsTheNextPlayableEpisode() {
         val detail = Detail(Series("continue-fixture", "Uma História"),
-            (1..4).map { Episode(it, "Episode $it", it != 3, "", "", false) })
+            (1..4).map { Episode(it, "Episode $it", it != 3, "", "", false, resolvedAt = 1) })
         var played = 0
         val images = Images()
         try {

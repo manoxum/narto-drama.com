@@ -44,11 +44,15 @@ func (c *Client) Save(ctx context.Context, a archive.Asset, stream playback.Stre
 	}
 	if stream.Subtitle != "" {
 		data, err := c.Get(ctx, stream.Subtitle, 2<<20)
-		if err == nil && bytes.HasPrefix(bytes.TrimSpace(data), []byte("WEBVTT")) {
-			a.Subtitle = "subtitle.vtt"
-			if err = put(a.Subtitle, "text/vtt", data); err != nil {
-				return a, err
-			}
+		if err == nil {
+			data, err = subtitleVTT(data)
+		}
+		if err != nil {
+			return a, errors.New("episode subtitle unavailable")
+		}
+		a.Subtitle = "subtitle.vtt"
+		if err = put(a.Subtitle, "text/vtt", data); err != nil {
+			return a, err
 		}
 	}
 	return a, nil

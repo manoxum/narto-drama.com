@@ -2,8 +2,37 @@ package source
 
 import (
 	"narto.studio/backend/internal/catalog"
+	"strings"
 	"testing"
 )
+
+func TestPublicRelativeSubtitlesSurviveDetailAndRenewal(t *testing.T) {
+	body := strings.TrimSpace(fixture(t, "subtitle-renewal.json"))
+	ep, err := ParseRefreshedEpisode(body, "story", 1, New().MediaHosts)
+	if err != nil || ep.SubtitleURL != "https://edge.narto-drama.com/e/s/public-portuguese" {
+		t.Fatal("public relative subtitle discarded on renewal", err)
+	}
+	detail, err := ParseDetail("const episodeItemsRaw = ["+body+"];", catalog.Series{Slug: "story"}, New().MediaHosts)
+	if err != nil || detail.Episodes[0].SubtitleURL != ep.SubtitleURL {
+		t.Fatal("detail and renewal must retain the same subtitle", err)
+	}
+}
+
+func TestSubtitleSelectionAndHostPolicy(t *testing.T) {
+	body := `{"ok":true,"episode_number":1,"multi_subtitles":[{"language_code":"en","is_default":true,"subtitle_url":"/e/s/english"},{"language_code":"pt-PT","subtitle_url":"/e/s/portuguese"}]}`
+	ep, err := ParseRefreshedEpisode(body, "story", 1, New().MediaHosts)
+	if err != nil || ep.SubtitleURL != "https://edge.narto-drama.com/e/s/portuguese" {
+		t.Fatal("Portuguese fallback lost", err)
+	}
+	for _, raw := range []string{"", "http://edge.narto-drama.com/e/s/a", "//evil.test/subtitle.vtt", "https://user@edge.narto-drama.com/e/s/a", "https://edge.narto-drama.com:443/e/s/a", "javascript:alert(1)", "https://edge.narto-drama.com.evil.test/s.vtt"} {
+		if SubtitleURL(raw, New().MediaHosts) != "" {
+			t.Fatal("unsafe subtitle accepted")
+		}
+	}
+	if SubtitleURL("/e/s/a", []string{"wolftv.online"}) != "" {
+		t.Fatal("relative subtitle bypassed configured hosts")
+	}
+}
 
 func TestDirectPublicMediaPreferredOverSourceProxy(t *testing.T) {
 	html := `<script>const episodeItemsRaw = [{"route_episode_number":1,"is_playable":true,"play_url":"/e/m/provider","direct_play_url":"https://bsyvideo.wolftv.online/video.m3u8","direct_play_is_hls":true,"direct_subtitle_url":"https://bsyvideo.wolftv.online/subtitle.vtt"}];</script>`

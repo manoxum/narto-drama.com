@@ -2,7 +2,7 @@ COMPOSE_ENV ?= $(if $(wildcard .runtime/docker.env),.runtime/docker.env,.env)
 COMPOSE_FILES ?= -f compose.yml -f compose.bindnet.yml
 COMPOSE = docker compose --env-file $(COMPOSE_ENV) $(COMPOSE_FILES)
 
-.PHONY: install check backend-check frontend-check integration e2e live-check build start stop logs sync dev-backend dev-frontend
+.PHONY: install check backend-check frontend-check integration e2e live-check source-audit build start stop logs sync dev-backend dev-frontend
 install:
 	cd services/backend && go mod download
 	cd services/frontend && npm ci
@@ -36,7 +36,20 @@ dev-backend:
 dev-frontend:
 	cd services/frontend && npm run dev
 
-.PHONY: android-check android-device android-live brand bindnet-plan bindnet-register
+.PHONY: android-check android-install android-connect-wifi android-devices android-forget-device android-adb android-device android-live brand bindnet-plan bindnet-register
+export ADB_SERIAL
+export ANDROID_SERIAL
+export ADB_WIFI_PORT
+android-install:
+	python3 scripts/android/adb.py install
+android-connect-wifi:
+	python3 scripts/android/adb.py wifi
+android-devices:
+	python3 scripts/android/adb.py devices
+android-forget-device:
+	python3 scripts/android/adb.py forget
+android-adb:
+	python3 scripts/android/adb.py adb $(ARGS)
 android-check:
 	cd services/android && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 android-device:
@@ -53,4 +66,4 @@ bindnet-register:
 
 .PHONY: pairing-live
 pairing-live:
-	NODE_EXTRA_CA_CERTS=services/android/app/src/main/res/raw/bindnet_ca.crt node scripts/pairing/verify.mjs
+	python3 scripts/android/adb.py run env NODE_EXTRA_CA_CERTS=services/android/app/src/main/res/raw/bindnet_ca.crt node scripts/pairing/verify.mjs

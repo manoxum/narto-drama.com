@@ -64,3 +64,20 @@ func TestURLPolicy(t *testing.T) {
 		t.Fatal("suffix attack")
 	}
 }
+
+func TestExplicitEmptyDetailIsMetadataNotContractFailure(t *testing.T) {
+	html := fixture(t, "empty-detail")
+	d, err := ParseDetail(html, catalog.Series{Slug: "empty", Title: "História"}, nil)
+	if err != nil || len(d.Episodes) != 0 || d.Synopsis != "Sinopse de teste" {
+		t.Fatalf("source's explicit zero episodes rejected: %v", err)
+	}
+	for _, invalid := range []string{
+		strings.ReplaceAll(html, "Episódios (0)", "Episódios (10)"),
+		strings.ReplaceAll(html, "movie-title", "unknown-title"),
+		strings.ReplaceAll(html, "Nenhum episódio disponível para este filme.", "A carregar..."),
+	} {
+		if _, err := ParseDetail(invalid, catalog.Series{}, nil); err == nil {
+			t.Fatal("incomplete detail mistaken for explicit empty episode list")
+		}
+	}
+}

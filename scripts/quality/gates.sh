@@ -2,6 +2,7 @@
 set -euo pipefail
 TASK_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 python3 "$TASK_ROOT/scripts/quality/structure.py"
+python3 -m unittest discover -s "$TASK_ROOT/scripts/android" -p '*_test.py'
 cd "$TASK_ROOT/services/backend"
 if [[ -n "$(gofmt -l .)" ]]; then
   echo 'Go formatting gate failed' >&2

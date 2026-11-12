@@ -30,7 +30,7 @@ object SourceMetadata {
             val published = v.optString("datePublished").take(4).let(::year)
                 ?: yearLabel.find(v.optString("name"))?.groupValues?.get(1)?.let(::year)
             val rating = v.optJSONObject("aggregateRating")?.optDouble("ratingCount")?.takeIf { it.isFinite() && it >= 0 }
-            s = s.copy(year = s.year ?: published, status = status(v.optString("creativeWorkStatus")).ifEmpty { s.status }, popularity = rating ?: s.popularity)
+            s = s.copy(year = published ?: s.year, status = status(v.optString("creativeWorkStatus")).ifEmpty { s.status }, popularity = rating ?: s.popularity)
             val stats = v.optJSONArray("interactionStatistic")
             for (i in 0 until (stats?.length() ?: 0)) {
                 val stat = stats!!.optJSONObject(i) ?: continue

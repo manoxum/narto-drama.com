@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Download, Layers, Wifi, Trash2, LoaderCircle } from "lucide-react";
+import { SettingToggle } from "../playbackpanel/SettingToggle";
 import type { Detail, Episode } from "../catalog/contracts";
 import { bundle, remove } from "./database";
 import { download } from "./download";
@@ -62,45 +64,64 @@ export function DownloadControls({
     }
   };
   return (
-    <div className="flex flex-wrap items-center gap-4 border-b border-white/10 px-4 py-3 text-xs sm:px-6 group-[:fullscreen]/player:hidden">
-      <button
-        disabled={busy}
-        onClick={() => void manual()}
-        className="rounded border border-white/15 px-3 py-2 disabled:opacity-50"
+    <section
+      aria-label="Downloads deste episódio"
+      className="border-b border-white/6 px-4 py-4 sm:px-6 group-data-[fullscreen=true]/player:hidden"
+    >
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+        <div className="flex items-center gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/4 text-white/40">
+            <Download size={18} />
+          </div>
+          <div>
+            <p className="mb-1 text-[10px] font-medium uppercase tracking-[.14em] text-white/35">
+              Leva a história contigo
+            </p>
+            <button
+              disabled={busy}
+              onClick={() => void manual()}
+              className="flex min-h-11 items-center gap-2 text-xs font-medium text-white/85 transition hover:text-accent disabled:opacity-50"
+            >
+              {busy ? (
+                <LoaderCircle size={13} className="animate-spin" />
+              ) : saved ? (
+                <Trash2 size={13} />
+              ) : null}
+              {busy
+                ? "A baixar…"
+                : saved
+                  ? "Remover download"
+                  : "Baixar para offline"}
+            </button>
+          </div>
+        </div>
+        <div className="grid gap-1 rounded-xl border border-white/5 bg-black/10 p-1 sm:grid-cols-2 sm:gap-2">
+          <SettingToggle
+            label="Pré-carregar os próximos 5"
+            checked={preload}
+            icon={<Layers size={14} />}
+            change={(value) => {
+              savePreloadPreference(value);
+              setPreload(value);
+            }}
+          />
+          <SettingToggle
+            label="Estou numa rede Wi-Fi"
+            checked={wifi}
+            change={setWifi}
+            icon={<Wifi size={14} />}
+          />
+        </div>
+      </div>
+      <p
+        role="status"
+        className="mt-2 min-h-4 text-[11px] leading-relaxed text-white/35 lg:pl-[52px]"
       >
-        {busy
-          ? "A baixar…"
-          : saved
-            ? "Remover download"
-            : "Baixar para offline"}
-      </button>
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={preload}
-          className="accent-accent"
-          onChange={(e) => {
-            savePreloadPreference(e.target.checked);
-            setPreload(e.target.checked);
-          }}
-        />
-        Pré-carregar os próximos 5
-      </label>
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={wifi}
-          className="accent-accent"
-          onChange={(e) => setWifi(e.target.checked)}
-        />
-        Estou numa rede Wi-Fi
-      </label>
-      <span role="status" className="text-muted">
         {status ||
           (preload && !wifiAllowed(wifi)
             ? "Confirma o Wi-Fi para iniciar o pré-carregamento."
             : "")}
-      </span>
-    </div>
+      </p>
+    </section>
   );
 }

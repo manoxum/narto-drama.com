@@ -23,7 +23,7 @@ class MetadataCacheTest {
             val now = System.currentTimeMillis()
             episodes.ensure("story", Episode(1,"One",false,"","",true), now + 1200000, true)
             history.record(Progress("story",1,30.0,100.0,false,now))
-            cache.edit().putString("media-policy", "previous-approved-hosts").putInt("metadata-version",1)
+            cache.edit().putString("media-policy", "android-public-media-parser-v7-subtitles:" + Policy.mediaHosts.sorted().joinToString(",")).putInt("metadata-version",1)
                 .putLong("detail:story",now).putLong("search:story",now).commit()
             CatalogRepository(context,local,episodes,name).close()
             assertFalse(cache.contains("detail:story")); assertNull(episodes.freshEpisode("story",1))

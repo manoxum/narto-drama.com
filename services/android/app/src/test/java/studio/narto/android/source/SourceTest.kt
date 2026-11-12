@@ -6,6 +6,49 @@ import studio.narto.android.model.Series
 
 class SourceTest {
     private fun fixture(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
+    @Test fun reportedPatrimonioTitleSelectsPublicHlsForDetailAndRenewal() {
+        val body = fixture("patrimonio-renewal.json").trim()
+        val episode = DetailParser.renewed(body, 1)
+        assertTrue("Public HLS alternatives must prevent the incompatible-format error", episode.playable)
+        assertEquals("https://stream.narto-drama.com/e/m/public-720", episode.media)
+        assertTrue(episode.hls)
+        val detail = DetailParser.parse("const episodeItemsRaw = [$body];", Series("patrimonio-secreto-dublado", "Story"))
+        assertTrue(detail.episodes.single().playable)
+        assertEquals(episode.media, detail.episodes.single().media)
+        assertTrue(detail.episodes.single().hls)
+    }
+    @Test fun publicRelativeSubtitleSurvivesDetailAndRenewal() {
+        val body = fixture("subtitle-renewal.json").trim()
+        val episode = DetailParser.renewed(body, 1)
+        assertEquals("https://edge.narto-drama.com/e/s/public-portuguese", episode.subtitle)
+        val detail = DetailParser.parse("const episodeItemsRaw = [$body];", Series("story", "Story"))
+        assertEquals(episode.subtitle, detail.episodes.single().subtitle)
+    }
+    @Test fun subtitleFallbackPrefersPortugueseAndKeepsHostRestrictions() {
+        val body = """{"ok":true,"episode_number":1,"multi_subtitles":[{"language_code":"en","is_default":true,"subtitle_url":"/e/s/english"},{"language_code":"pt-PT","subtitle_url":"/e/s/portuguese"}]}"""
+        assertEquals("https://edge.narto-drama.com/e/s/portuguese", DetailParser.renewed(body,1).subtitle)
+        listOf("", "http://edge.narto-drama.com/e/s/a", "//evil.test/s.vtt", "https://user@edge.narto-drama.com/e/s/a",
+            "https://edge.narto-drama.com:443/e/s/a", "javascript:alert(1)", "https://edge.narto-drama.com.evil.test/s.vtt").forEach {
+            assertEquals("",Policy.subtitle(it))
+        }
+    }
+    @Test fun explicitEmptyDetailIsMetadataNotContractFailure() {
+        val html = fixture("empty-detail.html")
+        val detail = DetailParser.parse(html, Series("empty", "História"))
+        assertTrue(detail.episodes.isEmpty())
+        assertEquals("Sinopse de teste", detail.series.synopsis)
+        listOf(html.replace("Episódios (0)", "Episódios (10)"),
+            html.replace("movie-title", "unknown-title"),
+            html.replace("Nenhum episódio disponível para este filme.", "A carregar...")).forEach {
+            assertTrue(runCatching { DetailParser.parse(it, Series("empty", "História")) }.isFailure)
+        }
+    }
+    @Test fun opaqueSourceManifestIsHlsEvenWhenTheSourceFlagIsFalse() {
+        val episode = DetailParser.renewed("""{"ok":true,"episode_number":1,"play_url":"https://stream-e1.narto-drama.com/e/m/public-manifest","direct_play_is_hls":false}""", 1)
+        assertTrue(episode.playable); assertTrue(episode.hls)
+        assertFalse(Policy.hls("https://melolo2.narto-drama.com/e/v/public-example"))
+        assertFalse(Policy.hls("https://evil.test/e/m/public-example"))
+    }
     @Test fun reportedStepfatherTitlePublicMp4ForDetailAndRenewal() {
         val body = fixture("melolo-renewal.json").trim()
         val episode = DetailParser.renewed(body, 1)

@@ -16,6 +16,18 @@ import java.util.UUID
 @androidx.media3.common.util.UnstableApi
 class DetailFeaturesTest {
     private fun views(root: View): List<View> = listOf(root) + if (root is ViewGroup) (0 until root.childCount).flatMap { views(root.getChildAt(it)) } else emptyList()
+    @Test fun sourceShortcutHandlesAnUnavailableBrowserWithoutLeavingTheScreen() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        var attempts = 0
+        val context = object : android.content.ContextWrapper(instrumentation.targetContext) {
+            override fun startActivity(intent: android.content.Intent) {
+                attempts++
+                throw android.content.ActivityNotFoundException("No browser")
+            }
+        }
+        instrumentation.runOnMainSync { SeriesSource.open(context, Series("fixture", "Story")) }
+        assertEquals(1, attempts)
+    }
     @Test fun expandedSynopsisSharingOrderingPaginationAndOfflineDotsWorkWithLargerFonts() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -24,8 +36,11 @@ class DetailFeaturesTest {
         val images = Images { _, image -> image.setImageDrawable(android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(android.graphics.Color.rgb(77, 37, 54), Theme.panel))) }
         val detail = Detail(Series("fixture", "Meu Dom da Riqueza", "Uma história de família, destino e riqueza. ".repeat(25), "fixture:poster", listOf("Romance"), 30,
-            year = 2026, audio = "dubbed", status = "ongoing"), (1..30).map { Episode(it, "Episode $it", it != 4, "", "", false) })
+            year = 2026, audio = "dubbed", status = "ongoing"), (1..30).map {
+                Episode(it, "Episode $it", it != 4 && it != 5, "", "", false, resolvedAt = if (it == 5) 0 else 1)
+            })
         var played = 0; var shares = 0; var follows = 0
+        var opened: android.content.Intent? = null
         try {
             store.save("fixture", detail.episodes[1], true, "ready", 1024)
             store.save("fixture", detail.episodes[2], false, "ready", 1024)
@@ -33,7 +48,9 @@ class DetailFeaturesTest {
             ActivityScenario.launch(ScreenHostActivity::class.java).use { scenario ->
                 scenario.onActivity { activity ->
                     val config = android.content.res.Configuration(activity.resources.configuration).apply { fontScale = 1.3f }
-                    val styled = android.view.ContextThemeWrapper(activity, studio.narto.android.R.style.NartoTheme).apply { applyOverrideConfiguration(config) }
+                    val styled = object : android.view.ContextThemeWrapper(activity, studio.narto.android.R.style.NartoTheme) {
+                        override fun startActivity(intent: android.content.Intent) { opened = intent }
+                    }.apply { applyOverrideConfiguration(config) }
                     val screen = DetailScreen(styled, detail, false, Progress("fixture", 2, 10.0, 80.0, false, 1), images, {}, { follows++ }, { played = it }, { shares++ }, store, preferences)
                     val p = Theme.dp(activity, 18); screen.root.setPadding(p, p, p, p)
                     activity.setContentView(screen.root)
@@ -47,7 +64,17 @@ class DetailFeaturesTest {
                     assertFalse(views(temporary).single { it.tag == "offline-dot" }.isSelected)
                     assertEquals(View.VISIBLE, views(temporary).single { it.tag == "offline-dot" }.visibility)
                     assertFalse(all.single { it.tag == "episode-row:4" }.isEnabled)
+                    val pending = all.single { it.tag == "episode-row:5" }
+                    assertTrue(pending.isEnabled); pending.performClick(); assertEquals(5, played)
                     pinned.performClick(); assertEquals(2, played)
+                    val source = all.single { it.contentDescription == "Abrir no Narto Drama" }
+                    assertEquals(source.contentDescription, source.tooltipText)
+                    assertTrue(source.minimumWidth >= Theme.dp(styled, 48)); assertTrue(source.minimumHeight >= Theme.dp(styled, 48))
+                    source.performClick()
+                    assertEquals(android.content.Intent.ACTION_VIEW, opened?.action)
+                    assertEquals("https://narto-drama.com/detail/watch/fixture?lang=pt-PT", opened?.dataString)
+                    assertTrue(opened!!.hasCategory(android.content.Intent.CATEGORY_BROWSABLE))
+                    assertNull(opened?.extras)
                     all.single { it.contentDescription == "Partilhar série" }.performClick(); assertEquals(1, shares)
                     all.single { it.contentDescription == "Guardar na minha lista" }.performClick(); assertEquals(1, follows)
                     all.single { it.contentDescription == "Expandir sinopse" }.performClick()

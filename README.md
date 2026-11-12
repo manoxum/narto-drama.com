@@ -44,12 +44,12 @@ Frontend em **http://127.0.0.1:5173**, API em `127.0.0.1:8080`. As migrações s
 | `SYNC_MAX_TITLES` | `100` | Limite de detalhes por lote (máximo 2000) |
 | `CATALOG_TTL` | `6h` | Metadados de títulos |
 | `MEDIA_TTL` | `20m` | Cache dos links de vídeo |
-| `MEDIA_HOSTS` | `wolftv.online,nartodrama-api.online,netshort.com,crazymaplestudios.com,stream-e1.narto-drama.com,dramabox-stream.narto-drama.com,moviebox-edge.narto-drama.com,stream.narto-drama.com` | Hosts de CDN aprovados |
+| `MEDIA_HOSTS` | vazio (política interna atualizada) | Substituição opcional/restritiva dos domínios de mídia; ADR-0015 |
 | `SECURE_COOKIES` | `false` | Usar `true` em HTTPS |
 
 A pesquisa não exige expressão literal: ordena por pontuação e apresenta as correspondências no título e sinopse. Consultas à fonte têm cache de 15 minutos (2 minutos em falhas/parciais) e nunca percorrem todo o catálogo. Pesquisa na lista/histórico preserva o escopo do perfil.
 
-O worker mantém cursor durável para avançar pelas páginas sem repetir todo o catálogo. Os CDNs públicos da própria fonte `stream-e1.narto-drama.com` (HLS) e `dramabox-stream.narto-drama.com` (MP4) estão incluídos nos defaults. Se já definiu `MEDIA_HOSTS` numa `.env`, acrescente esses hosts para os suportar. O cache de interpretação é renovado ao mudar a política/hosts, preservando episódios e histórico. Para HLS, o player prefere hls.js/MSE e usa HLS nativo quando MSE está ausente.
+O worker mantém cursor durável para avançar pelas páginas sem repetir todo o catálogo. A política padrão aceita mídia HTTPS de `narto-drama.com` e de todos os seus subdomínios, além dos provedores externos nomeados em ADR-0015. `MEDIA_HOSTS` vazio usa essa política; uma lista personalizada substitui-a e deve incluir `narto-drama.com` para cobrir toda a fonte. O cache de interpretação é renovado ao mudar a política/hosts, preservando episódios e histórico. Para HLS, o player prefere hls.js/MSE e usa HLS nativo quando MSE está ausente.
 
 Media hosts usam domínio exato ou seus subdomínios; ampliar a lista apenas após verificar o provedor. Streams com DRM/cifragem, URLs ausentes ou CDN não aprovado apresentam indisponibilidade e link para a fonte. Downloads HLS incluem o áudio público separado. Assinaturas upstream não são alteradas. A aplicação mantém arquivos públicos partilhados por até 60 dias em Silo, com acesso offline no navegador/Android; não oferece proxy arbitrário (ADR-0008).
 
@@ -76,7 +76,13 @@ O serviço é destinado a execução local. Exposição pública exige autentica
 
 ## Android e domínio local
 
-A aplicação Android autónoma está em `services/android`: usa a fonte diretamente, mantém dados em SQLite e reproduz HLS/MP4 com Media3. Compilar com Java 17/SDK 36: `make android-check`. Instalar no dispositivo autorizado com `adb install -r services/android/app/build/outputs/apk/debug/app-debug.apk`. A opção ⇄ Web lê o QR em Emparelhar no site e troca histórico/lista depois da confirmação do mesmo código. Consulte [Android](SoT/ANDROID.md) e [emparelhamento](SoT/PAIRING.md).
+A aplicação Android autónoma está em `services/android`: usa a fonte diretamente, mantém dados em SQLite e reproduz HLS/MP4 com Media3. Compilar com Java 17/SDK 36: `make android-check`. Compilar e instalar no dispositivo autorizado, preservando dados: `make android-install`. A opção ⇄ Web lê o QR em Emparelhar no site e troca histórico/lista depois da confirmação do mesmo código. Consulte [Android](SoT/ANDROID.md) e [emparelhamento](SoT/PAIRING.md).
+
+Os comandos de dispositivo requerem Python 3 e `adb` no PATH. `make android-devices` lista seriais, modelos e estados ADB. Com um único dispositivo autorizado, a seleção é automática. Com vários, informe `make android-install ADB_SERIAL=<serial>` (ou `ANDROID_SERIAL`). Nenhum comando instala em todos os aparelhos implicitamente.
+
+`make android-connect-wifi` muda o aparelho USB autorizado para Wi-Fi na mesma rede, verifica a identidade e guarda a preferência local. Se já estiver em Wi-Fi, guarda a conexão existente sem reiniciá-la. Com vários aparelhos: `make android-connect-wifi ADB_SERIAL=<serial-usb>`. Depois, pode retirar o cabo: `make android-install`, `make android-device`, `make android-live` e `make pairing-live` usam a preferência Wi-Fi, inclusive com USB conectado. `make android-adb ARGS='shell getprop ro.product.model'` executa outros comandos nessa conexão. ADB chamado diretamente fora desses alvos exige `adb -s <serial-wifi>` ou `export ANDROID_SERIAL=<serial-wifi>` no terminal.
+
+A preferência fica em `.runtime/android-device.json`, fora do Git. Se o Wi-Fi guardado falhar ou o IP pertencer a outro telefone, a execução para; `ADB_SERIAL` permite seleção explícita. `make android-forget-device` remove apenas a preferência, sem desligar aparelhos. A troca USB→Wi-Fi usa IPv4 de `wlan0` e porta 5555 (`ADB_WIFI_PORT` permite outra porta); requer depuração USB autorizada e rede de confiança. Para voltar ao transporte USB, conecte o cabo, execute `make android-adb ARGS=usb` e `make android-forget-device`.
 
 O endereço principal passa a ser **https://narto.local.com**, gerido pelo Bindnet existente. `compose.bindnet.yml` partilha a rede `wnet` sem publicar portas Narto; certificados são emitidos pela CA existente. Operação, limites e migração: [Bindnet](SoT/BINDNET.md). O ícone original é partilhado entre a web e Android; `make brand` regenera SVG, PNG e ícones adaptativos.
 
@@ -90,6 +96,6 @@ O leitor prepara o episódio atual e os cinco seguintes apenas em Wi-Fi. Na web,
 
 O servidor usa `docker.io/pgsty/silo:latest`, um bucket privado `narto-media` e o volume persistente `silo_data`. Define credenciais únicas `SILO_ROOT_USER`/`SILO_ROOT_PASSWORD` na configuração local; não são enviadas aos clientes. A consola está limitada a `127.0.0.1:9001`. O worker guarda os episódios assistidos/pedidos uma única vez, conserva áudio/vídeo públicos até 720p quando disponível e remove arquivos expirados após 60 dias. Consultar o mesmo vídeo não estende o prazo. Retentativas são limitadas a seis por recurso, com prazo de cinco minutos por episódio e máximo de 200 MiB.
 
-**Ecrã completo** mantém o mesmo leitor e posição: web pelo botão junto ao título, Android pelo controlo do Media3. O botão de saída/Back repõe o leitor. Ver [ADR-0008](adr/0008-shared-and-offline-media.md). ADB Wi-Fi: `adb -s 192.168.100.199:5555`; os targets de dispositivo aceitam `ADB_SERIAL`.
+**Ecrã completo** mantém o mesmo leitor e posição: web pelo botão junto ao título, Android pelo controlo do Media3. O botão de saída/Back repõe o leitor. Ver [ADR-0008](adr/0008-shared-and-offline-media.md).
 
 Pré-carregamentos assistidos são removidos localmente após 48 horas; downloads definitivos permanecem até remoção manual. A limpeza funciona sem rede e é retomada ao abrir o app/navegador se o sistema suspender a execução.

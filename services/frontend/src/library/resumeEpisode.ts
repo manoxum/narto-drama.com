@@ -1,8 +1,10 @@
 import type { Episode, LibraryEntry } from "../catalog/contracts";
 export function resumeEpisode(episodes: Episode[], entry?: LibraryEntry) {
-  const available = episodes
-    .filter((episode) => episode.playable)
-    .sort((a, b) => a.number - b.number);
+  const known = episodes.filter((episode) => episode.playable);
+  // HTML may have no media until the selected episode's public renewal.
+  const available = (known.length ? known : [...episodes]).sort(
+    (a, b) => a.number - b.number,
+  );
   if (!entry?.episode_sid) return available[0];
   const completed =
     entry.completed ||

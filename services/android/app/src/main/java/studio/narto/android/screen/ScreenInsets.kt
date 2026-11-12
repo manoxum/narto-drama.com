@@ -13,7 +13,8 @@ object ScreenInsets {
         view.setPadding(pad, pad, pad, pad)
         ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            v.setPadding(pad, pad + bars.top, pad, pad + bars.bottom)
+            if ((context as? android.app.Activity)?.isInPictureInPictureMode == true) v.setPadding(0, 0, 0, 0)
+            else v.setPadding(pad, pad + bars.top, pad, pad + bars.bottom)
             insets
         }
         ViewCompat.requestApplyInsets(view)

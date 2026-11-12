@@ -23,7 +23,12 @@ type rawEpisode struct {
 	Playable       bool   `json:"is_playable"`
 	HLS            bool   `json:"direct_play_is_hls"`
 	Audio          string `json:"direct_audio_url"`
-	Resolutions    []struct {
+	Subtitles      []struct {
+		URL      string `json:"subtitle_url"`
+		Language string `json:"language_code"`
+		Default  bool   `json:"is_default"`
+	} `json:"multi_subtitles"`
+	Resolutions []struct {
 		Height int    `json:"resolution"`
 		Codec  string `json:"codec"`
 		URL    string `json:"stream_url"`
@@ -69,6 +74,13 @@ func ParseDetail(html string, series catalog.Series, hosts []string) (catalog.De
 	}
 	match := episodeAssignment.FindStringIndex(html)
 	if match == nil {
+		// The public detail landing page explicitly reports titles with no episodes.
+		// Cache their metadata so they do not occupy every subsequent sync batch.
+		if strings.TrimSpace(doc.Find("h1.movie-title").Text()) != "" &&
+			strings.TrimSpace(doc.Find(".episode-panel h2").Text()) == "Episódios (0)" &&
+			strings.Contains(doc.Find(".episode-panel .episode-note").Text(), "Nenhum episódio disponível para este filme.") {
+			return d, nil
+		}
 		return d, errors.New("source episode contract changed: episodeItemsRaw missing")
 	}
 	var raw []rawEpisode
@@ -94,11 +106,13 @@ func parseEpisode(r rawEpisode, slug string, hosts []string) catalog.Episode {
 	if MediaURL(r.DirectURL, hosts) {
 		media = r.DirectURL
 	}
-	// Progressive H.264 at up to 720p is portable across the web and Android.
+	// Public H.264 MP4 and HLS variants at up to 720p work on both clients.
 	height := 0
 	for _, v := range r.Resolutions {
 		codec := strings.ToLower(v.Codec)
-		if v.Height > height && v.Height <= 720 && (codec == "h264" || codec == "avc") && MediaURL(v.URL, hosts) && strings.Contains(v.URL, ".mp4") {
+		supported := strings.Contains(v.URL, ".mp4") || HLSMedia(v.URL)
+		if v.Height > height && v.Height <= 720 && (codec == "h264" || codec == "avc") &&
+			MediaURL(v.URL, hosts) && !strings.Contains(v.URL, ".encrypt.") && supported {
 			media, height = v.URL, v.Height
 		}
 	}
@@ -106,19 +120,31 @@ func parseEpisode(r rawEpisode, slug string, hosts []string) catalog.Episode {
 	if !MediaURL(media, hosts) || strings.Contains(media, ".encrypt.") || r.Audio != "" {
 		media = ""
 	}
-	subtitle := r.Subtitle
-	if MediaURL(r.DirectSubtitle, hosts) {
-		subtitle = r.DirectSubtitle
+	subtitle := SubtitleURL(r.DirectSubtitle, hosts)
+	if subtitle == "" {
+		subtitle = SubtitleURL(r.Subtitle, hosts)
 	}
-	if !MediaURL(subtitle, hosts) {
-		subtitle = ""
+	if subtitle == "" {
+		priority := -1
+		for _, item := range r.Subtitles {
+			rank := 0
+			if item.Default {
+				rank = 1
+			}
+			if strings.HasPrefix(strings.ToLower(item.Language), "pt") {
+				rank = 2
+			}
+			if address := SubtitleURL(item.URL, hosts); address != "" && rank > priority {
+				subtitle, priority = address, rank
+			}
+		}
 	}
 	watch := r.WatchURL
 	if !SourceURL(watch) {
 		watch = fmt.Sprintf("https://edge.narto-drama.com/detail/watch/%s/%d?lang=pt-PT", slug, r.Number)
 	}
 	return catalog.Episode{SID: fmt.Sprintf("episode:%s:%d", slug, r.Number), Number: r.Number, Title: r.Title,
-		SourceURL: watch, Playable: r.Playable && media != "", MediaURL: media, SubtitleURL: subtitle, HLS: (height == 0 && r.HLS) || strings.Contains(media, ".m3u8")}
+		SourceURL: watch, Playable: r.Playable && media != "", MediaURL: media, SubtitleURL: subtitle, HLS: (height == 0 && r.HLS) || HLSMedia(media)}
 }
 
 func ParseRefreshedEpisode(body, slug string, number int, hosts []string) (catalog.Episode, error) {

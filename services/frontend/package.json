@@ -18,8 +18,10 @@
   },
   "dependencies": {
     "@fontsource/dm-sans": "^5.2.0",
+    "@hevcjs/core": "1.4.8",
     "hls.js": "^1.6.13",
     "lucide-react": "^0.468.0",
+    "mp4box": "2.4.1",
     "qrcode": "^1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"

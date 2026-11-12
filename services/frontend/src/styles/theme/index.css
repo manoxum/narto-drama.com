@@ -66,6 +66,20 @@
     ),
     linear-gradient(0deg, #171517 0%, transparent 65%);
 }
+/* Native video cues require their own pseudo-element, outside Tailwind utilities. */
+.narto-captions::cue,
+.narto-captions::cue(*) {
+  background-color: transparent !important;
+  color: #fff !important;
+  font-family: "DM Sans", sans-serif;
+  font-weight: 500;
+  text-shadow:
+    -1px -1px 1px #000,
+    1px -1px 1px #000,
+    -1px 1px 1px #000,
+    1px 1px 1px #000,
+    0 2px 4px #000c;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
