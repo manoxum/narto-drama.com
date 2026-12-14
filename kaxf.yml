@@ -1,0 +1,78 @@
+# KaxaFirme (KXF): native targets and service inventory / targets nativos e inventário
+project: narto-drama.com
+bin:
+  product: narto-drama.com
+  release:
+    repository: project
+  platforms:
+  - linux-amd64
+  - windows-amd64
+  - darwin-arm64
+  targets:
+    subtitleaudit:
+      dir: services/backend
+      main: ./cmd/subtitleaudit
+      platforms:
+      - linux-amd64
+      - linux-arm64
+      ldflags: -s -w -X main.version={version}
+      installer:
+        mode: service
+        flexible: true
+    api:
+      dir: services/backend
+      main: ./cmd/api
+      platforms:
+      - linux-amd64
+      - linux-arm64
+      ldflags: -s -w -X main.version={version}
+      installer:
+        mode: service
+        flexible: true
+    sync:
+      dir: services/backend
+      main: ./cmd/sync
+      platforms:
+      - linux-amd64
+      - linux-arm64
+      ldflags: -s -w -X main.version={version}
+      installer:
+        mode: application
+        flexible: true
+  services:
+    services/backend:
+      kind: go-module
+      native: true
+      reason: entry-point-inventory
+    services/frontend:
+      kind: node-or-web
+      native: false
+      reason: requires-native-packaging
+      build_scripts:
+      - build
+    silo:
+      kind: container
+      native: false
+      reason: container-service
+      compose: compose.yml
+    postgres:
+      kind: container
+      native: false
+      reason: container-service
+      compose: compose.yml
+    backend:
+      kind: container
+      native: false
+      reason: container-service
+      compose: compose.yml
+    frontend:
+      kind: container
+      native: false
+      reason: container-service
+      compose: compose.yml
+  prerequisites:
+    version_file: VERSION
+    version_present: true
+    signing_environment:
+    - KXF_URL
+    - KXF_SIGN_TOKEN
