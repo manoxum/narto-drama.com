@@ -1,6 +1,8 @@
 # KaxaFirme (KXF): native targets and service inventory / targets nativos e inventário
 project: narto-drama.com
 bin:
+  # Logo PNG embutido nos binários e nos instaladores (kxf bin).
+  icon: services/frontend/public/icon-512.png
   product: narto-drama.com
   release:
     repository: project
